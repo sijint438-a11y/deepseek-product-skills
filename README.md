@@ -1,52 +1,44 @@
 # DeepSeek Product Skills
 
-一组轻量、可移植的智能体技能，帮助智能体把产品需求落实为可用功能，并提供能支持验收结论的证据。首轮评测以 DeepSeek-V4.1-Flash-1017 为目标；技能正文不绑定模型，也不要求特定的智能体框架。
+Three portable skills help an agent turn a product idea into a working feature and check whether people can use it. Install the skills you need. The agent chooses the implementation, tools, and order of work within its existing permissions.
 
-**当前状态：0.1.0 草稿预览版。2026-10-25 已在 DeepSeek Harness 0.2.1-rc.3 完成一组 CSV 导入修复的真实对照评测：不加载技能与加载 build-product 的两组均通过 8 项独立验收，分别耗时约 120 秒和 150 秒。单次结果未显示质量提升，也尚未完成跨客户端验证。** 这是社区适配项目，与 DeepSeek 官方及 Matt Pocock 无隶属关系。
+| Skill | When to use it | Example request |
+| --- | --- | --- |
+| [shape-product](skills/shape-product/SKILL.md) | The idea is clear enough to discuss, but decisions about the first version are still open. | “Help me decide what the first useful version of this booking tool should do.” |
+| [build-product](skills/build-product/SKILL.md) | You know the outcome and want the agent to implement the whole workflow. | “Implement the import flow we agreed on in this repository.” |
+| [verify-product](skills/verify-product/SKILL.md) | You need evidence that the feature meets its acceptance criteria. | “Check whether a user can complete this flow and tell me what you actually verified.” |
 
-## 按需选择技能
+## Installation
 
-| 技能 | 适用场景 |
-| --- | --- |
-| [shape-product](skills/shape-product/SKILL.md) | 需求或最小可用产品（MVP）尚不明确时，解决阻碍推进的关键产品决策 |
-| [build-product](skills/build-product/SKILL.md) | 实现用户能够实际完成的完整操作流程 |
-| [verify-product](skills/verify-product/SKILL.md) | 根据用户目标，检查功能的实际表现和验收证据 |
-
-每个技能都能独立使用，彼此没有调用依赖。不规定固定流程、提问数量、技术栈，也不强制使用工作树或子代理。可以只安装其中一个，也可以安装整套。智能体仍然自主选择解决方法，并遵守宿主已有的权限设置。
-
-## 如何使用
-
-将选定的**完整技能目录**（包括 `LICENSE.txt`）复制到客户端支持的技能发现目录。采用通用目录约定的客户端可以按以下结构放置：
+Copy the **entire folder** for each skill you want, including its `LICENSE.txt`, into a skill directory your client supports. For a client that reads project skills from `.agents/skills/`, the layout for one skill is:
 
 ```text
 your-project/
-  .agents/
-    skills/
-      build-product/
-        SKILL.md
-        LICENSE.txt
+  .agents/skills/
+    build-product/
+      SKILL.md
+      LICENSE.txt
 ```
 
-先确认客户端的技能列表中确实出现了该技能，再使用客户端支持的界面或提示语法显式调用。能否自动选择技能，取决于宿主的发现和路由能力；仅有目录或输入斜杠命令，并不能证明技能已被加载。
+Open the client's skill list, select the skill, and check that the client loaded its instructions. Then give it your task. Each skill works independently, with no required sequence, question count, framework, worktree, or subagent setup. Automatic selection depends on the client. If you build your own API agent, have your application read the selected skill and include it in the task context. See the [integration guide](docs/integration.md).
 
-如果智能体没有原生技能系统，可以由应用读取选定的 `SKILL.md` 正文，将其作为任务指导传入上下文。仅调用 DeepSeek API 不会自动读取电脑里的技能文件。接入方式及模型配置见[接入说明](docs/integration.md)。
+## Evaluation
 
-加载技能后，可以这样提出请求：
+Version 0.1.0 is a preview. On October 25, 2026, we ran one paired CSV importer repair task in DeepSeek Harness 0.2.1-rc.3, targeting DeepSeek-V4.1-Flash-1017.
 
-- “帮我确定这个预约工具最小但有用的首版范围。”
-- “在这个仓库中实现已经确定的导入流程。”
-- “检查用户能否真正完成这个流程，并说明你实际验证了什么。”
+| Condition | Independent checks passed | Elapsed time |
+| --- | --- | --- |
+| No skill loaded | 8 of 8 | About 120 seconds |
+| `build-product` loaded | 8 of 8 | About 150 seconds |
 
-## 先评测，再判断效果
+Both runs met the same acceptance criteria. This trial showed no quality improvement. Other clients have yet to be tested end to end.
 
-比较同一个智能体加载与不加载技能时的表现，保持模型、工具、任务和预算一致。用真实任务的验收结果判断是否值得保留，并重复运行，避免把单次波动当成稳定收益。本公开仓库仅包含技能、接入说明和许可；本地评测程序、运行记录及其他项目不在发布范围内。
+To evaluate a skill on your own work, repeat the same task with and without it. Keep the model, tools, and budget fixed. Record the host and model versions, the skill actually loaded, acceptance results, critical errors, time spent on human corrections, and total elapsed time. Track loading failures separately so you can tell whether the instructions reached the model. Keep raw traces and credentials private.
 
-关注验收结果、关键错误、人工纠正时间和总耗时。记录模型及版本、宿主、可用工具和实际加载的技能。将最终任务效果与技能能否正确加载分开比较。原始运行记录和凭据不要放入公开仓库。
+## Contributing
 
-## 如何贡献
+Include the failure you observed and a comparison showing how your change addresses it. Check previously successful cases for regressions. Test a client and version before claiming support, and try a proposed workflow on real tasks before adding it to the default instructions.
 
-提出修改时，请附上实际观察到的失败案例，以及支持这项修改的对照结果。细化提示词时，应确认原先成功的任务没有退化。声明支持某个客户端及版本之前，需要在该环境中实际运行。未经验证的流程设想不应直接加入默认指令。
+## Credits and license
 
-## 来源与许可
-
-本项目借鉴并改写自 [mattpocock/skills](https://github.com/mattpocock/skills) 的思路与指令。所参考的固定版本、源文件路径和修改差异见[来源与改写说明](NOTICE.md)。采用 [MIT 许可](LICENSE)，每个可安装的技能目录都保留原始署名和许可。
+This independent community project adapts ideas from [mattpocock/skills](https://github.com/mattpocock/skills). It is unaffiliated with DeepSeek and Matt Pocock. See the [attribution notes](NOTICE.md) for the source revision and changes. The [MIT license](LICENSE) and original notices are included with each installable skill.
