@@ -1,43 +1,37 @@
-# 接入与能力边界
+# Integration guide
 
-核对日期：2026-10-25。文件格式可移植不代表任意客户端已经通过行为验证。
+## Clients with Agent Skills support
 
-## 支持 Agent Skills 的客户端
+Each skill follows the [Agent Skills format](https://agentskills.io/specification). Its directory matches the `name` in `SKILL.md`. The short `description` helps the client decide when to load the full instructions. The skills do not request preauthorized tools.
 
-技能采用 [Agent Skills 格式](https://agentskills.io/specification)：目录名与 `name` 一致，短 `description` 用于发现，正文按需读取。使用最小的通用元数据，不声明任何预授权工具。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md) documents project discovery paths including `.dsh/skills/` and `.agents/skills/`. Copy the individual skill folder directly into a supported path. An extra enclosing directory can prevent discovery.
 
-[DeepSeek Harness 文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md)列出项目 `.dsh/skills` 和 `.agents/skills` 等发现路径。将 `skills/` 下选定的子目录逐个放入发现根目录，避免增加一层导致宿主找不到。
+Select the skill explicitly first and check which version the host loaded. If two installed skills share a name, choose one. Test automatic selection separately. Installation paths, invocation syntax, routing, and context handling vary by client.
 
-客户端各有自己的安装方式、调用语法、触发策略和上下文压缩行为。先用显式调用确认读到了正确正文，再单独测自动路由。出现重复命名时，应明确选中哪个版本，而不是同时加载两份。
+## Custom API agents
 
-## 自建 API Agent
+1. Read the names and descriptions of the skills you installed.
+2. When the user selects a skill or its description matches the task, read the body of its `SKILL.md` and include it in the model's task context.
+3. Use the host's existing tools, permissions, and execution loop. For evaluations, record the hash of the skill file actually loaded.
 
-通常只需要在现有 Agent 内增加加载逻辑，不必更换其执行循环：
+For a minimal integration, your application can choose one skill directly. This lets you try its instructions before implementing automatic selection. The [client implementation guide](https://agentskills.io/client-implementation/adding-skills-support) describes discovery and loading in more detail.
 
-1. 从你明确安装的技能目录读取 `name`、`description`，形成小目录。
-2. 用户指定技能或任务符合描述时，加载所选正文，作为任务指导传入你自己的消息结构。
-3. 继续使用宿主已有的工具、授权和执行反馈；记录实际加载的技能文件哈希。
+A DeepSeek API request alone cannot read local skill files. The host supplies access to files, a runtime, or a browser as needed. If a tool is unavailable, report which behavior remains unverified. For example, reviewing a UI's source does not establish that someone completed the interaction in a browser.
 
-不需要技能系统的最小接法是由应用直接选择一个正文并传入上下文。它验证的是正文的效果，不是自动发现能力。更完整的接法见 [官方客户端集成说明](https://agentskills.io/client-implementation/adding-skills-support)。
+## Model configuration for the 1017 pilot
 
-技能能提供指导，不能创造缺失的能力。没有文件工具时只能处理已提供的文件内容；没有执行环境时不能宣称程序已运行；没有浏览器工具时不能宣称交互和视觉检查已完成。上述未验证项应记录为证据缺口，不自动归因于模型能力。
+On October 25, 2026, the [DeepSeek update log](https://api-docs.deepseek.com/updates/) mapped `deepseek-flash` to **DeepSeek-V4.1-Flash-1017**. This alias can change. Check your provider's model ID when reproducing the evaluation.
 
-## DeepSeek 1017 配置
+Record the requested model ID, model reported in the response, provider, date, thinking settings, host version, tools, and retry budget. If you can only establish the snapshot from the provider's dated documentation, say so. A returned alias alone cannot confirm a particular set of weights.
 
-[官方 2026-10-17 更新记录](https://api-docs.deepseek.com/updates/)说明：在 2026-10-25 核对时，`deepseek-flash` 由 **DeepSeek-V4.1-Flash-1017** 提供服务。它是会更新的别名，不是不可变版本锁。通过其他供应商访问时，使用其文档给出的模型 ID，勿假设名字相同就等价。
+Keep thinking and tool settings identical in both conditions. For multi-turn tool calls, follow the provider's [Thinking Mode protocol](https://api-docs.deepseek.com/guides/thinking_mode/) in the host integration. Use your existing credential manager. Installing these Markdown skills does not make paid requests or change your global model or network configuration.
 
-评测时保存请求的模型 ID、响应报告的模型、供应商、日期、思考配置、宿主版本、工具及重试预算。响应未提供可确认的快照时，明确记为“按当日供应商文档映射，未独立确认”；别把响应里的别名写成已验证的权重快照。
+## Compatibility evidence
 
-保持 A/B 两组的思考模式和工具配置一致。涉及多轮工具调用时，按供应商 [Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode/) 的当前规则处理推理内容及工具结果；这属于宿主协议，不要复制为每个技能的提示词。
+| Integration | Evidence |
+| --- | --- |
+| DeepSeek Harness 0.2.1-rc.3 | On October 25, 2026, the host explicitly loaded `build-product` during a paired CSV repair task. Both conditions passed all eight independent checks. Automatic selection was not tested. |
+| Other Agent Skills clients | The files use the common format. End-to-end behavior remains untested. |
+| Custom API agent | An application can inject a selected skill directly. This integration has not been tested end to end. |
 
-密钥由调用者现有的凭据管理方式提供。这个仓库不包含 API 密钥、不默认发起付费请求，也不修改用户的全局模型或网络配置。
-
-## 当前兼容性状态
-
-| 接入方式 | 文档支持 | 本项目实际端到端验证 |
-| --- | --- | --- |
-| DeepSeek Harness 本地技能 | 官方文档描述了目录发现及按需加载 | 2026-10-25，0.2.1-rc.3 完成一组 CSV 修复对照；确认 build-product 正文已加载，两组均通过 8 项独立验收；未测自动选择 |
-| 其他 Agent Skills 宿主 | 本项目使用通用文件格式；须核对宿主支持 | 未运行 |
-| 自建 API Agent 注入正文 | 可由调用者实现；不依赖原生技能加载器 | 未运行 |
-
-格式验证、加载验证、任务通过、对照收益是四个不同层次。发布测量结果时分别说明。
+Report file-format validation, successful loading, task acceptance, and measured improvements separately.
